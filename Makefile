@@ -1,17 +1,16 @@
 ####################################################################################################
-# "sudo" is used for each line requiring it, because:                                              #
-# - using "sudo -E make" will interfere with the "dconf" settings (i.e we can't execute the entire #
-#   makefile in super user mode, because these command can't be run as root),                      #
-# - and using "sudo -u <user>" before the "dcond" commands to force the normal user mode will not  #
-#   work (because some specific settings will not be overwritten).                                 #
-# If you still want to use "sudo -E make", "dconf" warnings could appear but the gnome extensions  #
-# and themes will be at least installed. In this case you will have to enable them manually with   #
-# the gnome tweak tool, or inside the shell as a normal user.                                      #
-# Also executing "sudo make" without the "-E" option will install the set-up for the super user    #
-# mode because of the environment variables used in these script.                                  #
+# Run make as the user being configured. Only APT commands use sudo.                               #
 ####################################################################################################
 
-.PHONY: packages bash vim gnome theme 
+.PHONY: packages bash vim gnome theme
+
+ORCHIS_REV := a4c48a425e63808345e824495964bd9c2f462e04
+ORCHIS_NAME := Orchis-Compact
+ORCHIS_THEME := $(ORCHIS_NAME)-Dark
+ORCHIS_LIBADWAITA ?= 0
+TELA_CIRCLE_REV := c0adf1ab92f564e3b83540441921f26d121b09c3
+USER_THEME_UUID := user-theme@gnome-shell-extensions.gcampax.github.com
+DOCK_SCHEMA := org.gnome.shell.extensions.dash-to-dock
 
 all: init packages bash vim gnome theme end
 
@@ -23,17 +22,8 @@ init:
 	@echo - Starting the setup ---------------------------------------------------------------------
 	@echo ------------------------------------------------------------------------------------------
 
-	# Enabling universe repo setting...
+	# Enable the Ubuntu Universe repository...
 	@sudo add-apt-repository -y universe
-	
-	# Cleaning Vim...
-	@sudo rm -f -r ~/.vim
-
-	# CLeaning themes...
-	@sudo rm -f -r ~/.themes
-
-	# Cleanin Gnome...
-	@sudo rm -f -r ~/.local/share/gnome-shell/extensions
 
 ####################################################################################################
 
@@ -44,10 +34,10 @@ bash:
 	@echo ------------------------------------------------------------------------------------------
 	
 	# Runcom file...
-	@sudo cp bash/.bashrc ~/.bashrc
-	@sudo cp bash/.bash_aliases ~/.bash_aliases
-	@sudo cp bash/.bash_colors ~/.bash_colors
-	@sudo cp bash/.bash_xserver ~/.bash_xserver
+	@cp bash/.bashrc ~/.bashrc
+	@cp bash/.bash_aliases ~/.bash_aliases
+	@cp bash/.bash_colors ~/.bash_colors
+	@cp bash/.bash_xserver ~/.bash_xserver
 
 ####################################################################################################
 
@@ -58,28 +48,36 @@ vim:
 	@echo ------------------------------------------------------------------------------------------
 
 	# Runcom file...
-	@sudo cp vim/.vimrc ~/.vimrc
+	@cp vim/.vimrc ~/.vimrc
 
 	# Xclip...
 	@sudo apt install -y xclip
 	
-	# Plugins:	
+	# Plugins:
 	# - Pathogen...
-	@mkdir -p ~/.vim/autoload ~/.vim/bundle && \
-	curl -LSso ~/.vim/autoload/pathogen.vim https://tpo.pe/pathogen.vim
+	@mkdir -p ~/.vim/autoload ~/.vim/bundle
+	@if [ ! -f ~/.vim/autoload/pathogen.vim ]; then \
+		set -eu; \
+		pathogen=$$(mktemp "$$HOME/.vim/autoload/.pathogen.vim.XXXXXX"); \
+		trap 'rm -f -- "$$pathogen"' EXIT; \
+		curl -fLSso "$$pathogen" https://tpo.pe/pathogen.vim; \
+		mv -T -- "$$pathogen" ~/.vim/autoload/pathogen.vim; \
+	fi
 	# -- Nerdtree...
-	@git clone https://github.com/preservim/nerdtree.git ~/.vim/bundle/nerdtree
+	@./utils.sh install_vim_plugin https://github.com/preservim/nerdtree.git ~/.vim/bundle/nerdtree
 	# -- Airline...
-	@git clone https://github.com/vim-airline/vim-airline ~/.vim/bundle/vim-airline
+	@./utils.sh install_vim_plugin https://github.com/vim-airline/vim-airline ~/.vim/bundle/vim-airline
 	# -- Syntastic...
-	@git clone https://github.com/vim-syntastic/syntastic.git ~/.vim/bundle/syntastic
+	@./utils.sh install_vim_plugin https://github.com/vim-syntastic/syntastic.git ~/.vim/bundle/syntastic
 	# -- Neocomplete...
-	@git clone https://github.com/shougo/neocomplete.vim ~/.vim/bundle/neocomplete.vim
+	@./utils.sh install_vim_plugin https://github.com/shougo/neocomplete.vim ~/.vim/bundle/neocomplete.vim
 	# -- Gruvbox (theme)...
-	@git clone https://github.com/morhetz/gruvbox.git ~/.vim/bundle/gruvbox
+	@./utils.sh install_vim_plugin https://github.com/morhetz/gruvbox.git ~/.vim/bundle/gruvbox
 
 	# JetBrains...
-	ln -s ~/.vimrc ~/.ideavimrc
+	@if [ ! -e ~/.ideavimrc ] && [ ! -L ~/.ideavimrc ]; then \
+		ln -s ~/.vimrc ~/.ideavimrc; \
+	fi
 	
 ####################################################################################################
 
@@ -90,33 +88,27 @@ gnome:
 	@echo ------------------------------------------------------------------------------------------
 
 	# Installing the gnome extensions:
-	# - User themes...
-	@./utils.sh extract_gnome_extension \
-		gnome/user-themegnome-shell-extensions.gcampax.github.com.v42.shell-extension
-	# - Battery circular indicator...
-	@./utils.sh extract_gnome_extension \
-		gnome/circular-battery-indicator@tannick.io.v1.shell-extension 
-	# - Net speed...
-	@./utils.sh extract_gnome_extension \
-		gnome/simplenetspeedbiji.extension.v20.shell-extension
-	# - No annoyance...
-	@./utils.sh extract_gnome_extension \
-		gnome/noannoyancesindex.com.v4.shell-extension
-	# - Night light slider...
-	@./utils.sh extract_gnome_extension \
-		gnome/night-light-slider.timurlinux.com.v18.shell-extension
-	# - Coverflow alt-tab...
-	@./utils.sh extract_gnome_extension \
-		gnome/CoverflowAltTabpalatis.blogspot.com.v44.shell-extension
-	# - Top bar transparency...
-	@./utils.sh extract_gnome_extension \
-		gnome/transparent-top-barftpix.com.v2.shell-extension
+	# - Net Speed Simplified (v49)...
+	@./utils.sh install_gnome_extension \
+		netspeedsimplified@prateekmedia.extension 76939 \
+		8fc23c6b1bd8bd7dff95db3d6635e453f4106e1646b6cd837bb908b1e7f70d80 \
+		simplenetspeed@biji.extension
+	# - Grand Theft Focus (v12)...
+	@./utils.sh install_gnome_extension \
+		grand-theft-focus@zalckos.github.com 76068 \
+		8b8ea73e6cc69952862885d9e58f86473932a3108ae9f022e54a0265a90bc1c7 \
+		noannoyance@sindex.com
 
-	# Add user theme schema for gnome shell theme...
-	@sudo cp ~/.local/share/gnome-shell/extensions/user-theme@gnome-shell-extensions\
-	.gcampax.github.com/schemas/org.gnome.shell.extensions.user-theme.gschema.xml \
-		/usr/share/glib-2.0/schemas
-	@sudo glib-compile-schemas /usr/share/glib-2.0/schemas
+	# Ubuntu Dock:
+	# - Bottom, centered, without extending to the edges...
+	@gsettings set $(DOCK_SCHEMA) dock-position BOTTOM
+	@gsettings set $(DOCK_SCHEMA) extend-height false
+	# - Auto-hide and reveal at the screen edge without pressure...
+	@gsettings set $(DOCK_SCHEMA) dock-fixed false
+	@gsettings set $(DOCK_SCHEMA) manualhide false
+	@gsettings set $(DOCK_SCHEMA) autohide true
+	@gsettings set $(DOCK_SCHEMA) intellihide true
+	@gsettings set $(DOCK_SCHEMA) require-pressure-to-show false
 
 ####################################################################################################
 
@@ -126,32 +118,41 @@ theme:
 	@echo - Theme ----------------------------------------------------------------------------------
 	@echo ------------------------------------------------------------------------------------------
 
-	# OSX-Arc app theme:
-	# - Creating the directory...
-	@sudo mkdir -p ~/.themes
-	# - Gnome standard themes (necessary)...
-	@sudo apt install -y gnome-themes-standard
-	# - Murrine engine (necessary)...
-	@sudo apt install -y gtk2-engines-murrine
-	# - Get the theme...
-	@wget https://github.com/thiagolucio/OSX-Arc-Shadow/archive/master.zip 
-	@unzip master.zip 
-	@sudo mv OSX-Arc-Shadow-master ~/.themes/OSX-Arc-Shadow
-	@rm master.zip
-	# - Enable it...
-	@gsettings set org.gnome.desktop.interface gtk-theme OSX-Arc-Shadow
+	# Theme dependencies...
+	@sudo apt install -y curl sassc gnome-themes-extra gtk2-engines-murrine \
+		gtk-update-icon-cache gnome-shell-extensions
 
-	# Numix cirles icones:
-	# - Add the repo...
-	@sudo add-apt-repository -y ppa:numix/ppa
-	@sudo apt update
-	# - Install the package...
-	@sudo apt install -y numix-icon-theme-circle
-	# - Enable it...
-	@gsettings set org.gnome.desktop.interface icon-theme Numix-Circle
+	# Installing the themes:
+	# - Orchis Dark...
+	@./utils.sh install_orchis \
+		"https://codeload.github.com/vinceliuice/Orchis-theme/tar.gz/$(ORCHIS_REV)" \
+		"$(ORCHIS_THEME)" "$(ORCHIS_LIBADWAITA)" \
+		--name "$(ORCHIS_NAME)" --color dark --size standard --tweaks compact macos
+	@if [ ! -s "$$HOME/.themes/$(ORCHIS_THEME)/gtk-3.0/gtk.css" ] || \
+	   [ ! -s "$$HOME/.themes/$(ORCHIS_THEME)/gnome-shell/gnome-shell.css" ]; then \
+		echo "Orchis did not generate the GTK and GNOME Shell stylesheets." >&2; \
+		exit 1; \
+	fi
+	# - Tela Circle icons...
+	@set -eu; \
+	icons_dir="$${XDG_DATA_HOME:-$$HOME/.local/share}/icons"; \
+	./utils.sh install_theme \
+		"https://codeload.github.com/vinceliuice/Tela-circle-icon-theme/tar.gz/$(TELA_CIRCLE_REV)" \
+		-d "$$icons_dir" standard; \
+	if [ ! -s "$$icons_dir/Tela-circle/index.theme" ]; then \
+		echo "Tela Circle did not generate its icon theme index." >&2; \
+		exit 1; \
+	fi
 
-	# Gnome shell...
-	@gsettings set org.gnome.shell.extensions.user-theme name OSX-Arc-Shadow 
+	# Enabling the themes...
+	@gsettings set org.gnome.desktop.interface gtk-theme "$(ORCHIS_THEME)"
+	@gsettings set org.gnome.desktop.interface icon-theme Tela-circle
+	@gsettings set org.gnome.shell.extensions.user-theme name "$(ORCHIS_THEME)"
+	@gnome-extensions enable "$(USER_THEME_UUID)" || { \
+		echo 'Could not enable User Themes. Log out and back in, then run:' >&2; \
+		echo '  gnome-extensions enable "$(USER_THEME_UUID)"' >&2; \
+		exit 1; \
+	}
 
 ####################################################################################################
 
@@ -170,30 +171,11 @@ packages:
 	# Vim...
 	@sudo apt install -y vim
 
-	# Gnome tweak tool...
-	@sudo apt install -y gnome-tweak-tool
+	# Gnome tweaks...
+	@sudo apt install -y gnome-tweaks
 	
 	# Curl...
 	@sudo apt install -y curl
-
-	# Caprine (fb messenger)...
-	@sudo snap install caprine
-
-	# Deezer...
-	@sudo snap install deezer-unofficial-player
-	
-	# Brave...
-	@sudo apt install -y apt-transport-https curl gnupg
-
-	@curl -s https://brave-browser-apt-release.s3.brave.com/brave-core.asc \
-	| sudo apt-key --keyring /etc/apt/trusted.gpg.d/brave-browser-release.gpg add -
-
-	@echo "deb [arch=amd64] https://brave-browser-apt-release.s3.brave.com/ \
-	stable main" | sudo tee /etc/apt/sources.list.d/brave-browser-release.list
-
-	@sudo apt update
-
-	@sudo apt install -y brave-browser
 
 ####################################################################################################
 

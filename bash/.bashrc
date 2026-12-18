@@ -68,3 +68,8 @@ fi
 if [ -f ~/.bash_xserver ]; then
     . ~/.bash_xserver
 fi
+
+# HTTP proxy settings.
+if [ -f ~/.bash_http_proxy ]; then
+    . ~/.bash_http_proxy
+fi

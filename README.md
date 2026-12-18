@@ -20,19 +20,10 @@
 
 Download this repository and move into it.
 
-To install the configuration for the current user:
+To install the configuration for the current user, run `make` without `sudo`.
+The setup enables Ubuntu Universe and uses `sudo` for repository and package
+installation commands.
 
 ```console
 user:~/My-Linux-Config/ $ make
-```
-
-> Remember to press the <kbd>Alt</kbd> + <kbd>F2</kbd> combinaison and type <kbd>r</kbd> 
-  before pressing <kbd>Enter</kbd>. It will restart the gnome shell, and apply the 
-  changes.
-  
-You can also install the configuration for the super user. It can be usefull for
-the in-shell functionalities like Vim.
-
-```console
-user:~/My-Linux-Config/ $ sudo make
 ```
