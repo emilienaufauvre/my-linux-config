@@ -2,17 +2,20 @@
 # Run make as the user being configured. Only APT commands use sudo.                               #
 ####################################################################################################
 
-.PHONY: packages bash vim gnome theme
+.PHONY: packages bash vim gnome theme touchpad
 
 ORCHIS_REV := a4c48a425e63808345e824495964bd9c2f462e04
 ORCHIS_NAME := Orchis-Compact
 ORCHIS_THEME := $(ORCHIS_NAME)-Dark
 ORCHIS_LIBADWAITA ?= 0
 TELA_CIRCLE_REV := c0adf1ab92f564e3b83540441921f26d121b09c3
+WSF_VERSION := 1.0.4
+WSF_DEB_SHA256 := a6da5b79ff1cebb26a41ea96d9d77f0f12504935761d8466cd69a8bae95bcc6d
 USER_THEME_UUID := user-theme@gnome-shell-extensions.gcampax.github.com
 DOCK_SCHEMA := org.gnome.shell.extensions.dash-to-dock
+TOUCHPAD_SCHEMA := org.gnome.desktop.peripherals.touchpad
 
-all: init packages bash vim gnome theme end
+all: init packages bash vim gnome theme touchpad end
 
 ####################################################################################################
 
@@ -110,6 +113,15 @@ gnome:
 	@gsettings set $(DOCK_SCHEMA) intellihide true
 	@gsettings set $(DOCK_SCHEMA) require-pressure-to-show false
 
+	# Touchpad:
+	# - Scroll with two fingers across the whole pad...
+	@gsettings set $(TOUCHPAD_SCHEMA) two-finger-scrolling-enabled true
+	@gsettings set $(TOUCHPAD_SCHEMA) edge-scrolling-enabled false
+	# - Tap-to-click with the standard button mapping...
+	@gsettings set $(TOUCHPAD_SCHEMA) tap-to-click true
+	@gsettings set $(TOUCHPAD_SCHEMA) click-method fingers
+	@gsettings set $(TOUCHPAD_SCHEMA) tap-button-map default
+
 ####################################################################################################
 
 theme:
@@ -176,6 +188,30 @@ packages:
 	
 	# Curl...
 	@sudo apt install -y curl
+
+####################################################################################################
+
+touchpad:
+
+	@echo ------------------------------------------------------------------------------------------
+	@echo - Touchpad ------------------------------------------------------------------------------
+	@echo ------------------------------------------------------------------------------------------
+
+	# Installing Wayland Scroll Factor...
+	@set -eu; \
+	workdir=$$(mktemp -d); \
+	trap 'rm -rf -- "$$workdir"' EXIT; \
+	deb="$$workdir/wayland-scroll-factor_$(WSF_VERSION)-1_amd64.deb"; \
+	curl --fail --silent --show-error --location --retry 2 \
+		"https://github.com/daniel-g-carrasco/wayland-scroll-factor/releases/download/v$(WSF_VERSION)/wayland-scroll-factor_$(WSF_VERSION)-1_amd64.deb" \
+		-o "$$deb"; \
+	printf '%s  %s\n' "$(WSF_DEB_SHA256)" "$$deb" | sha256sum --check --status || { \
+		printf 'Checksum verification failed for Wayland Scroll Factor %s.\n' "$(WSF_VERSION)" >&2; \
+		exit 1; \
+	}; \
+	sudo apt install -y "$$deb"; \
+	wsf set 0.75; \
+	wsf enable
 
 ####################################################################################################
 
